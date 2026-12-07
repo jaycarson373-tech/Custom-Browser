@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# pb — profile-browser CLI (see src/cli.ts)
+SELF="$(readlink -f "${BASH_SOURCE[0]}")"
+exec node "$(dirname "$SELF")/../src/cli.ts" "$@"

@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Profile Browser</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='4' fill='%233b82f6'/%3E%3C/svg%3E" />
+<style>
+  :root { --bg:#0d0e10; --s1:#15171a; --s2:#1c1f23; --line:#2a2e33; --ink:#e9eaec; --ink2:#a0a6ad; --ink3:#6c727a; --acc:#3b82f6; --ok:#22c55e; --bad:#ef4444; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:14px/1.45 ui-sans-serif,system-ui,-apple-system,Segoe UI,sans-serif; }
+  header { display:flex; align-items:center; gap:16px; padding:14px 24px; border-bottom:1px solid var(--line); }
+  header h1 { font-size:15px; margin:0; }
+  header .meta { color:var(--ink3); font-size:12px; margin-left:auto; }
+  main { display:grid; grid-template-columns: minmax(0,1.6fr) minmax(0,1fr); gap:20px; padding:20px 24px; max-width:1400px; margin:0 auto; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+  section { background:var(--s1); border:1px solid var(--line); border-radius:12px; padding:16px; min-width:0; }
+  h2 { font-size:13px; margin:0 0 12px; display:flex; align-items:center; gap:8px; }
+  h2 .count { color:var(--ink3); font-weight:400; }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  th { text-align:left; color:var(--ink3); font-weight:500; font-size:11px; text-transform:uppercase; letter-spacing:.06em; padding:6px 8px; }
+  td { padding:8px; border-top:1px solid var(--line); vertical-align:middle; }
+  .wrap { overflow-x:auto; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size:12px; }
+  .muted { color:var(--ink3); }
+  button { background:var(--s2); color:var(--ink); border:1px solid var(--line); border-radius:8px; padding:6px 10px; font:inherit; font-size:12.5px; cursor:pointer; }
+  button:hover { border-color:#3a3f45; }
+  button.primary { background:var(--acc); border-color:var(--acc); color:#fff; }
+  button.danger:hover { border-color:var(--bad); color:var(--bad); }
+  button:disabled { opacity:.5; cursor:default; }
+  input, select, textarea { background:var(--s2); color:var(--ink); border:1px solid var(--line); border-radius:8px; padding:7px 9px; font:inherit; font-size:13px; width:100%; }
+  textarea { font-family: ui-monospace, Menlo, monospace; font-size:12px; min-height:110px; }
+  .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:8px; }
+  .row > * { flex:1; min-width:120px; }
+  .row > button { flex:0 0 auto; }
+  .dot { display:inline-block; width:7px; height:7px; border-radius:50%; background:var(--ink3); margin-right:6px; }
+  .dot.ok { background:var(--ok); } .dot.bad { background:var(--bad); } .dot.run { background:var(--acc); box-shadow:0 0 0 3px #3b82f633; }
+  .toast { position:fixed; bottom:16px; right:16px; background:var(--s2); border:1px solid var(--line); padding:10px 14px; border-radius:10px; max-width:420px; font-size:13px; display:none; }
+  details summary { cursor:pointer; color:var(--ink2); font-size:12px; }
+  .actions { display:flex; gap:6px; justify-content:flex-end; white-space:nowrap; }
+  #proxies td:first-child { word-break: break-all; }
+  #proxies td:nth-child(2) { min-width: 110px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Profile Browser</h1>
+  <span class="muted" id="running"></span>
+  <span class="meta" id="meta"></span>
+</header>
+<main>
+  <section>
+    <h2>Profiles <span class="count" id="pcount"></span></h2>
+    <div class="row">
+      <input id="pname" placeholder="New profile name" />
+      <select id="pproxy"><option value="">No proxy</option></select>
+      <select id="pplatform"><option value="">Host OS</option><option>windows</option><option>mac</option><option>linux</option></select>
+      <button class="primary" id="pcreate">Create</button>
+    </div>
+    <div class="row">
+      <input id="bcount" type="number" min="1" max="200" value="5" style="max-width:90px" />
+      <input id="bprefix" value="Profile" placeholder="Name prefix" />
+      <button id="bcreate">Bulk create (1 healthy proxy each)</button>
+    </div>
+    <div class="wrap">
+      <table>
+        <thead><tr><th>Name</th><th>Proxy</th><th>Settings</th><th>Last opened</th><th></th></tr></thead>
+        <tbody id="profiles"></tbody>
+      </table>
+    </div>
+  </section>
+  <section>
+    <h2>Proxies <span class="count" id="xcount"></span></h2>
+    <textarea id="ximport" placeholder="Paste proxies, one per line:&#10;host:port&#10;host:port:user:pass&#10;user:pass@host:port&#10;socks5://user:pass@host:port"></textarea>
+    <div class="row" style="margin-top:8px">
+      <select id="xtype" style="max-width:140px"><option value="http">Default: HTTP</option><option value="socks5">Default: SOCKS5</option></select>
+      <button class="primary" id="ximportbtn">Import</button>
+      <button id="xcheck">Check all</button>
+    </div>
+    <div class="wrap">
+      <table>
+        <thead><tr><th>Proxy</th><th>Exit</th><th>ms</th><th></th></tr></thead>
+        <tbody id="proxies"></tbody>
+      </table>
+    </div>
+  </section>
+</main>
+<div class="toast" id="toast"></div>
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+async function api(path, method = "GET", body) {
+  const r = await fetch(path, { method, headers: { "content-type": "application/json", "x-pb": "1" }, body: body ? JSON.stringify(body) : undefined });
+  const j = await r.json();
+  if (!r.ok) throw new Error(j.error || r.statusText);
+  return j;
+}
+function toast(msg, bad) {
+  const t = $("toast");
+  t.textContent = msg;
+  t.style.display = "block";
+  t.style.borderColor = bad ? "var(--bad)" : "var(--line)";
+  clearTimeout(t._h);
+  t._h = setTimeout(() => (t.style.display = "none"), 4500);
+}
+const run = (fn) => async (e) => {
+  const b = e.currentTarget;
+  b.disabled = true;
+  try { await fn(b); } catch (err) { toast(err.message, true); } finally { b.disabled = false; }
+};
+
+let proxies = [];
+async function load() {
+  const [st, px, pf] = await Promise.all([api("/api/status"), api("/api/proxies"), api("/api/profiles")]);
+  proxies = px.proxies;
+  $("meta").textContent = `Chrome ${st.chromeMajor} · ${st.dataDir}`;
+  $("running").textContent = st.running.length ? `${st.running.length} running` : "";
+  $("xcount").textContent = proxies.length;
+  $("pcount").textContent = pf.profiles.length;
+  const used = new Set(pf.profiles.map((p) => p.proxyId));
+  $("pproxy").innerHTML = `<option value="">No proxy</option>` + proxies.map((p) => `<option value="${p.id}">${esc(p.label)}${p.check ? (p.check.ok ? ` · ${esc(p.check.countryCode || "")}` : " · dead") : ""}${used.has(p.id) ? " · in use" : ""}</option>`).join("");
+  $("proxies").innerHTML = proxies.map((p) => `<tr>
+      <td class="mono"><span class="dot ${p.check ? (p.check.ok ? "ok" : "bad") : ""}"></span>${esc(p.label)}</td>
+      <td>${p.check?.ok ? `${esc(p.check.exitIp)} <span class="muted">${esc(p.check.countryCode)} ${esc(p.check.city || "")}</span>` : `<span class="muted">${esc(p.check?.error || "unchecked")}</span>`}</td>
+      <td class="mono">${p.check?.latencyMs ?? ""}</td>
+      <td class="actions"><button data-check="${p.id}">Check</button><button class="danger" data-delproxy="${p.id}">✕</button></td>
+    </tr>`).join("") || `<tr><td colspan="4" class="muted">No proxies yet.</td></tr>`;
+  $("profiles").innerHTML = pf.profiles.map((p) => {
+    const px = proxies.find((x) => x.id === p.proxyId);
+    const s = p.settings;
+    return `<tr>
+      <td><span class="dot ${p.running ? "run" : ""}"></span>${esc(p.name)}<div class="muted mono">${p.id}</div></td>
+      <td class="mono">${px ? esc(px.label) : '<span class="muted">none</span>'}${p.matchProxyGeo && px ? '<div class="muted">geo follows proxy</div>' : ""}</td>
+      <td><details><summary>${esc(s.preset)} · ${esc(s.timezoneId)} · ${esc(s.locale)}</summary>
+        <div class="mono muted" style="margin-top:6px;white-space:normal">${esc(s.userAgent)}<br>${s.screen.width}×${s.screen.height} @${s.deviceScaleFactor}x · ${s.colorScheme} · WebRTC ${s.webrtcProxyOnly ? "proxy-only" : "default"}</div></details></td>
+      <td class="muted">${p.lastLaunchedAt ? new Date(p.lastLaunchedAt).toLocaleString() : "never"}</td>
+      <td class="actions">${p.running ? `<button data-stop="${p.id}">Stop</button>` : `<button class="primary" data-open="${p.id}">Open</button>`}
+        <button data-regen="${p.id}" ${p.running ? "disabled" : ""}>New settings</button>
+        <button class="danger" data-delprofile="${p.id}">✕</button></td>
+    </tr>`;
+  }).join("") || `<tr><td colspan="5" class="muted">No profiles yet.</td></tr>`;
+}
+
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  const d = b.dataset;
+  const go = (fn) => run(fn)({ currentTarget: b });
+  if (d.open) go(async () => { b.textContent = "Opening…"; const r = await api(`/api/profiles/${d.open}/launch`, "POST", {}); toast(r.exitIp ? `Opened via ${r.exitIp}` : "Opened (no proxy)"); await load(); });
+  if (d.stop) go(async () => { await api(`/api/profiles/${d.stop}/stop`, "POST", {}); await load(); });
+  if (d.regen) go(async () => { await api(`/api/profiles/${d.regen}/regenerate`, "POST", {}); await load(); });
+  if (d.delprofile) go(async () => { if (confirm("Delete this profile and its cookies/storage?")) { await api(`/api/profiles/${d.delprofile}`, "DELETE"); await load(); } });
+  if (d.check) go(async () => { b.textContent = "…"; await api("/api/proxies/check", "POST", { ids: [d.check] }); await load(); });
+  if (d.delproxy) go(async () => { if (confirm("Delete this proxy? Profiles using it will have no proxy.")) { await api(`/api/proxies/${d.delproxy}`, "DELETE"); await load(); } });
+});
+$("pcreate").onclick = run(async () => {
+  await api("/api/profiles", "POST", { name: $("pname").value, proxyId: $("pproxy").value || null, platform: $("pplatform").value || undefined });
+  $("pname").value = "";
+  await load();
+});
+$("bcreate").onclick = run(async () => {
+  const r = await api("/api/profiles/bulk", "POST", { count: Number($("bcount").value), prefix: $("bprefix").value || "Profile", platform: $("pplatform").value || undefined });
+  toast(`Created ${r.created}${r.withoutProxy ? ` (${r.withoutProxy} without a proxy)` : ""}`);
+  await load();
+});
+$("ximportbtn").onclick = run(async () => {
+  const r = await api("/api/proxies/import", "POST", { text: $("ximport").value, type: $("xtype").value });
+  toast(`Imported ${r.added}, ${r.duplicates} duplicates${r.errors.length ? `, ${r.errors.length} lines skipped (line ${r.errors[0].line}: ${r.errors[0].error})` : ""}`, r.errors.length > 0 && r.added === 0);
+  if (r.added) $("ximport").value = "";
+  await load();
+});
+$("xcheck").onclick = run(async (b) => {
+  b.textContent = "Checking…";
+  const r = await api("/api/proxies/check", "POST", {});
+  b.textContent = "Check all";
+  toast(`${r.results.filter((x) => x.ok).length}/${r.results.length} proxies working`);
+  await load();
+});
+load().catch((e) => toast(e.message, true));
+setInterval(() => load().catch(() => {}), 5000);
+</script>
+</body>
+</html>

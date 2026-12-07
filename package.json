@@ -1,0 +1,23 @@
+{
+  "name": "profile-browser",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Multi-profile Chromium manager: isolated profiles, per-profile proxies, coherent per-profile browser settings.",
+  "engines": { "node": ">=22.18" },
+  "bin": { "pb": "./bin/pb" },
+  "scripts": {
+    "start": "node src/server.ts",
+    "cli": "node src/cli.ts",
+    "test": "node --test test/*.test.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "playwright-core": "1.58.2",
+    "proxy-chain": "3.0.3"
+  },
+  "devDependencies": {
+    "@types/node": "22.19.19",
+    "typescript": "5.9.3"
+  }
+}
